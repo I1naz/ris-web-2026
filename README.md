@@ -18,6 +18,12 @@
 - **Документация ЛР1:**
   - [Заявка на тему (project-proposal.md)](docs/project-proposal.md)
   - [Техническое задание и требования (lab-01-requirements.md)](docs/lab-01-requirements.md)
+- **Документация ЛР2:**
+  - [Архитектура веб-ИС (architecture.md)](docs/architecture.md)
+  - [Модель данных и ER-диаграмма (data-model.md)](docs/data-model.md)
+  - [Контракт REST API (api-contract.md)](docs/api-contract.md)
+  - [Матрица трассировки требований (requirements-matrix.md)](docs/requirements-matrix.md)
+  - [Отчет по ЛР2 (reports/lab-02.md)](docs/reports/lab-02.md)
 
 ---
 
