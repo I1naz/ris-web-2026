@@ -1,7 +1,9 @@
 import { ref } from 'vue'
 
-// Единственный источник состояния талонов (Shared Store) согласно требованиям методички ЛР4
-// Тестовые данные по теме ВКР (МФЦ, электронная очередь)
+// Учебный автоинкрементный счетчик id для ЛР5
+const nextId = ref(4)
+
+// Исходный список тестовых записей (в памяти браузера)
 export const items = ref([
   {
     id: 1,
@@ -28,3 +30,21 @@ export const items = ref([
     description: 'Готовый документ выдан заявителю лично под роспись.'
   }
 ])
+
+// Функция добавления талона в общий массив памяти (требование ЛР5, шаг E)
+export function addItem({ title, siteId, description }) {
+  const id = nextId.value++
+  const number = `TKT-2026-${String(id).padStart(4, '0')}`
+
+  const newTicket = {
+    id,
+    number,
+    title,
+    siteId, // гарантированно number
+    description,
+    status: 'New' // всегда статус New
+  }
+
+  items.value.unshift(newTicket)
+  return newTicket
+}

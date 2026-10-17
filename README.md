@@ -26,6 +26,8 @@
   - [Отчет по ЛР2 (reports/lab-02.md)](docs/reports/lab-02.md)
 - **Документация ЛР4:**
   - [Отчет по декомпозиции и маршрутам (reports/lab-04.md)](docs/reports/lab-04.md)
+- **Документация ЛР5:**
+  - [Отчет по форме и состоянию в памяти (reports/lab-05.md)](docs/reports/lab-05.md)
 
 ---
 
@@ -34,7 +36,7 @@
 
 ---
 
-## Инструкция по запуску клиентской части (Vue 3, ЛР3–ЛР4)
+## Инструкция по запуску клиентской части (Vue 3, ЛР3–ЛР5)
 Для воспроизводимого запуска интерфейса на Vue 3 выполните в терминале:
 
 ```bash
@@ -47,10 +49,10 @@ npm run dev
 
 В приложении подключен `vue-router` со сквозной шапкой `AppHeader` и тремя маршрутами:
 1. **`http://localhost:5173/`** — Реестр талонов (`TicketList.vue` + компонент `TicketTable.vue` с передачей данных через props).
-2. **`http://localhost:5173/new`** — Регистрация талона (`TicketNew.vue`, поля `title`, `siteId`, `description`).
+2. **`http://localhost:5173/new`** — Регистрация талона (`TicketNew.vue`, валидация полей `title`, числового `siteId`, `description`).
 3. **`http://localhost:5173/login`** — Вход сотрудника (`Login.vue`).
 
-Единое общее состояние очереди хранится в `frontend/src/ticketsStore.js`.
+Единое общее состояние очереди хранится в `frontend/src/ticketsStore.js`. Записи создаются с начальным статусом `New`.
 
 ---
 

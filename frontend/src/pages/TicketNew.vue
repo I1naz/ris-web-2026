@@ -1,40 +1,77 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { items } from '../ticketsStore'
+import { addItem } from '../ticketsStore'
 
 const router = useRouter()
 
-const newTicket = ref({
+// Реактивный объект формы согласно требованиям ЛР5
+const form = ref({
+  title: '',
+  siteId: null,
+  description: ''
+})
+
+// Объект для сообщений об ошибках валидации под полями
+const errors = ref({
   title: '',
   siteId: '',
   description: ''
 })
 
-function handleCreateTicket() {
-  if (!newTicket.value.title || !newTicket.value.siteId || !newTicket.value.description) {
-    alert('Пожалуйста, заполните все обязательные поля формы.')
+// Валидация и обработка отправки формы
+function onCreate() {
+  // Сброс предыдущих ошибок
+  errors.value = { title: '', siteId: '', description: '' }
+  let isValid = true
+
+  const trimmedTitle = form.value.title ? form.value.title.trim() : ''
+  const trimmedDesc = form.value.description ? form.value.description.trim() : ''
+
+  // 1. Проверка поля title (5–80 символов после trim)
+  if (!trimmedTitle || trimmedTitle.length < 5 || trimmedTitle.length > 80) {
+    errors.value.title = 'Тема / ФИО: от 5 до 80 символов (пробелы не учитываются).'
+    isValid = false
+  }
+
+  // 2. Проверка поля siteId (целое число больше нуля)
+  if (
+    form.value.siteId === null ||
+    form.value.siteId === '' ||
+    typeof form.value.siteId !== 'number' ||
+    !Number.isInteger(form.value.siteId) ||
+    form.value.siteId <= 0
+  ) {
+    errors.value.siteId = 'Номер услуги (siteId): целое положительное число (> 0).'
+    isValid = false
+  }
+
+  // 3. Проверка поля description (10–500 символов после trim)
+  if (!trimmedDesc || trimmedDesc.length < 10 || trimmedDesc.length > 500) {
+    errors.value.description = 'Описание / примечание: от 10 до 500 символов.'
+    isValid = false
+  }
+
+  // Обязательный return при ошибке валидации до вызова addItem
+  if (!isValid) {
     return
   }
 
-  const generatedId = items.value.length + 1
-  const generatedNumber = `TKT-2026-${String(generatedId).padStart(4, '0')}`
-
   // Добавление в общий shared store
-  items.value.unshift({
-    id: generatedId,
-    number: generatedNumber,
-    title: newTicket.value.title,
-    siteId: Number(newTicket.value.siteId),
-    description: newTicket.value.description,
-    status: 'New'
+  addItem({
+    title: trimmedTitle,
+    siteId: form.value.siteId,
+    description: trimmedDesc
   })
 
-  // Переход на экран списка через роутер
+  // Очистка формы
+  form.value = { title: '', siteId: null, description: '' }
+
+  // Переход на страницу списка талонов
   router.push('/')
 }
 
-function handleCancel() {
+function onCancel() {
   router.push('/')
 }
 </script>
@@ -45,52 +82,52 @@ function handleCancel() {
       <h2>Регистрация нового талона на прием</h2>
     </div>
 
-    <form class="app-form" @submit.prevent="handleCreateTicket">
-      <div class="form-group">
+    <!-- Семантическая форма с директивой @submit.prevent -->
+    <form class="app-form" @submit.prevent="onCreate">
+      <!-- Поле 1: title -->
+      <div class="form-group" :class="{ 'has-error': errors.title }">
         <label for="title">ФИО заявителя / Тема обращения (5–80 символов)</label>
         <input
           id="title"
           name="title"
-          v-model="newTicket.title"
+          v-model="form.title"
           type="text"
           placeholder="Например: Иванов И. И. / Замена паспорта"
-          required
-          minlength="5"
-          maxlength="80"
           autofocus
         />
+        <span v-if="errors.title" class="error-message">{{ errors.title }}</span>
       </div>
 
-      <div class="form-group">
+      <!-- Поле 2: siteId с модификатором v-model.number -->
+      <div class="form-group" :class="{ 'has-error': errors.siteId }">
         <label for="siteId">Номер услуги из справочника (siteId, число > 0)</label>
         <input
           id="siteId"
           name="siteId"
-          v-model.number="newTicket.siteId"
+          v-model.number="form.siteId"
           type="number"
           placeholder="Например: 3"
-          required
           min="1"
         />
+        <span v-if="errors.siteId" class="error-message">{{ errors.siteId }}</span>
       </div>
 
-      <div class="form-group">
+      <!-- Поле 3: description -->
+      <div class="form-group" :class="{ 'has-error': errors.description }">
         <label for="description">Описание / Примечания к приему (10–500 символов)</label>
         <textarea
           id="description"
           name="description"
-          v-model="newTicket.description"
+          v-model="form.description"
           rows="4"
           placeholder="Укажите цель визита, наличие пакета документов или льготную категорию..."
-          required
-          minlength="10"
-          maxlength="500"
         ></textarea>
+        <span v-if="errors.description" class="error-message">{{ errors.description }}</span>
       </div>
 
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">Зарегистрировать талон</button>
-        <button type="button" class="btn btn-secondary" @click="handleCancel">Отмена</button>
+        <button type="button" class="btn btn-secondary" @click="onCancel">Отмена</button>
       </div>
     </form>
   </section>
@@ -145,6 +182,18 @@ function handleCancel() {
   outline: none;
   border-color: #2563eb;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.form-group.has-error input,
+.form-group.has-error textarea {
+  border-color: #ef4444;
+}
+
+.error-message {
+  color: #dc2626;
+  font-size: 0.85rem;
+  margin-top: 4px;
+  font-weight: 500;
 }
 
 .form-actions {
