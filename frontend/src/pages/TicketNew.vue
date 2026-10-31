@@ -1,74 +1,89 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { addItem } from '../ticketsStore'
+import { createTicket } from '../api/tickets'
 
 const router = useRouter()
 
-// Реактивный объект формы согласно требованиям ЛР5
 const form = ref({
   title: '',
   siteId: null,
   description: ''
 })
 
-// Объект для сообщений об ошибках валидации под полями
 const errors = ref({
   title: '',
   siteId: '',
-  description: ''
+  description: '',
+  general: ''
 })
 
-// Валидация и обработка отправки формы
-function onCreate() {
-  // Сброс предыдущих ошибок
-  errors.value = { title: '', siteId: '', description: '' }
+// Флаг блокировки повторной отправки (Защита от двойного клика, Шаг F)
+const isSubmitting = ref(false)
+
+async function onCreate() {
+  // Ранний выход, если запрос уже обрабатывается
+  if (isSubmitting.value) return
+
+  errors.value = { title: '', siteId: '', description: '', general: '' }
   let isValid = true
 
   const trimmedTitle = form.value.title ? form.value.title.trim() : ''
   const trimmedDesc = form.value.description ? form.value.description.trim() : ''
 
-  // 1. Проверка поля title (5–80 символов после trim)
+  // Клиентская валидация
   if (!trimmedTitle || trimmedTitle.length < 5 || trimmedTitle.length > 80) {
-    errors.value.title = 'Тема / ФИО: от 5 до 80 символов (пробелы не учитываются).'
+    errors.value.title = 'Тема / ФИО: от 5 до 80 символов.'
     isValid = false
   }
 
-  // 2. Проверка поля siteId (целое число больше нуля)
   if (
     form.value.siteId === null ||
     form.value.siteId === '' ||
     typeof form.value.siteId !== 'number' ||
-    !Number.isInteger(form.value.siteId) ||
     form.value.siteId <= 0
   ) {
     errors.value.siteId = 'Номер услуги (siteId): целое положительное число (> 0).'
     isValid = false
   }
 
-  // 3. Проверка поля description (10–500 символов после trim)
   if (!trimmedDesc || trimmedDesc.length < 10 || trimmedDesc.length > 500) {
     errors.value.description = 'Описание / примечание: от 10 до 500 символов.'
     isValid = false
   }
 
-  // Обязательный return при ошибке валидации до вызова addItem
-  if (!isValid) {
-    return
+  if (!isValid) return
+
+  try {
+    isSubmitting.value = true
+
+    // Вызов функции API-клиента: сервер формирует id, number и status New
+    const createdTicket = await createTicket({
+      title: trimmedTitle,
+      siteId: form.value.siteId,
+      description: trimmedDesc
+    })
+
+    console.log('Успешно создан талон через API:', createdTicket)
+
+    // Очистка формы и переход к списку
+    form.value = { title: '', siteId: null, description: '' }
+    router.push('/')
+  } catch (err) {
+    // Обработка отказов согласно спецификации ЛР6 (Шаг G)
+    if (err.isNetworkError) {
+      errors.value.general = 'Нет связи с сервером (Network Error): сервер недоступен.'
+    } else if (err.status === 400) {
+      errors.value.general = `Проверьте поля формы (Ошибка 400): ${err.message}`
+    } else if (err.status === 500) {
+      errors.value.general = 'Сервер не смог обработать запрос (Внутренняя ошибка 500).'
+    } else {
+      errors.value.general = err.message || 'Ошибка при отправке запроса.'
+    }
+  } finally {
+    // Обязательное снятие флага блокировки в блоке finally
+    isSubmitting.value = false
   }
-
-  // Добавление в общий shared store
-  addItem({
-    title: trimmedTitle,
-    siteId: form.value.siteId,
-    description: trimmedDesc
-  })
-
-  // Очистка формы
-  form.value = { title: '', siteId: null, description: '' }
-
-  // Переход на страницу списка талонов
-  router.push('/')
 }
 
 function onCancel() {
@@ -82,7 +97,11 @@ function onCancel() {
       <h2>Регистрация нового талона на прием</h2>
     </div>
 
-    <!-- Семантическая форма с директивой @submit.prevent -->
+    <!-- Общее сообщение об ошибке API -->
+    <div v-if="errors.general" class="api-error-banner">
+      {{ errors.general }}
+    </div>
+
     <form class="app-form" @submit.prevent="onCreate">
       <!-- Поле 1: title -->
       <div class="form-group" :class="{ 'has-error': errors.title }">
@@ -93,12 +112,13 @@ function onCancel() {
           v-model="form.title"
           type="text"
           placeholder="Например: Иванов И. И. / Замена паспорта"
+          :disabled="isSubmitting"
           autofocus
         />
         <span v-if="errors.title" class="error-message">{{ errors.title }}</span>
       </div>
 
-      <!-- Поле 2: siteId с модификатором v-model.number -->
+      <!-- Поле 2: siteId -->
       <div class="form-group" :class="{ 'has-error': errors.siteId }">
         <label for="siteId">Номер услуги из справочника (siteId, число > 0)</label>
         <input
@@ -108,6 +128,7 @@ function onCancel() {
           type="number"
           placeholder="Например: 3"
           min="1"
+          :disabled="isSubmitting"
         />
         <span v-if="errors.siteId" class="error-message">{{ errors.siteId }}</span>
       </div>
@@ -121,13 +142,28 @@ function onCancel() {
           v-model="form.description"
           rows="4"
           placeholder="Укажите цель визита, наличие пакета документов или льготную категорию..."
+          :disabled="isSubmitting"
         ></textarea>
         <span v-if="errors.description" class="error-message">{{ errors.description }}</span>
       </div>
 
       <div class="form-actions">
-        <button type="submit" class="btn btn-primary">Зарегистрировать талон</button>
-        <button type="button" class="btn btn-secondary" @click="onCancel">Отмена</button>
+        <!-- Кнопка блокируется на время отправки запроса (:disabled="isSubmitting") -->
+        <button
+          type="submit"
+          class="btn btn-primary"
+          :disabled="isSubmitting"
+        >
+          {{ isSubmitting ? 'Регистрация в системе…' : 'Зарегистрировать талон' }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="isSubmitting"
+          @click="onCancel"
+        >
+          Отмена
+        </button>
       </div>
     </form>
   </section>
@@ -148,6 +184,17 @@ function onCancel() {
   font-size: 1.25rem;
   margin: 0;
   color: #1e293b;
+}
+
+.api-error-banner {
+  background-color: #fef2f2;
+  border: 1px solid #f87171;
+  color: #b91c1c;
+  padding: 12px 14px;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  margin-bottom: 20px;
 }
 
 .app-form {
@@ -184,6 +231,13 @@ function onCancel() {
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
 }
 
+.form-group input:disabled,
+.form-group textarea:disabled {
+  background-color: #f1f5f9;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
 .form-group.has-error input,
 .form-group.has-error textarea {
   border-color: #ef4444;
@@ -209,7 +263,7 @@ function onCancel() {
   font-weight: 600;
   cursor: pointer;
   border: none;
-  transition: background-color 0.15s;
+  transition: all 0.15s;
 }
 
 .btn-primary {
@@ -217,8 +271,13 @@ function onCancel() {
   color: #ffffff;
 }
 
-.btn-primary:hover {
+.btn-primary:hover:not(:disabled) {
   background-color: #1d4ed8;
+}
+
+.btn-primary:disabled {
+  background-color: #93c5fd;
+  cursor: not-allowed;
 }
 
 .btn-secondary {
@@ -226,7 +285,12 @@ function onCancel() {
   color: #334155;
 }
 
-.btn-secondary:hover {
+.btn-secondary:hover:not(:disabled) {
   background-color: #cbd5e1;
+}
+
+.btn-secondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 </style>
