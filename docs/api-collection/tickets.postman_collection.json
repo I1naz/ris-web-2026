@@ -1,0 +1,232 @@
+{
+	"info": {
+		"_postman_id": "c1a932b7-87fe-4cf8-a901-7d9fc8901b54",
+		"name": "ИС МФЦ — Электронная очередь (ЛР8)",
+		"description": "Официальная коллекция HTTP-запросов для проверки REST API электронной очереди МФЦ (ЛР8 курса РИС и Web). Порт http://localhost:5000.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1. GET /api/tickets (200 OK — весь список)",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Accept",
+						"value": "application/json"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:5000/api/tickets",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "5000",
+					"path": [
+						"api",
+						"tickets"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "2. POST /api/tickets (201 Created — успешное создание)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					},
+					{
+						"key": "Accept",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"title\": \"Замена водительского удостоверения\",\n  \"siteId\": 2,\n  \"description\": \"Истек 10-летний срок действия прав категории B\"\n}"
+				},
+				"url": {
+					"raw": "http://localhost:5000/api/tickets",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "5000",
+					"path": [
+						"api",
+						"tickets"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "3. POST /api/tickets (400 Bad Request — короткий title)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					},
+					{
+						"key": "Accept",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"title\": \"abc\",\n  \"siteId\": 2,\n  \"description\": \"Короткий заголовок\"\n}"
+				},
+				"url": {
+					"raw": "http://localhost:5000/api/tickets",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "5000",
+					"path": [
+						"api",
+						"tickets"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "4. GET /api/tickets/999999 (404 Not Found — несуществующий id)",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Accept",
+						"value": "application/json"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:5000/api/tickets/999999",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "5000",
+					"path": [
+						"api",
+						"tickets",
+						"999999"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "5. PATCH /api/tickets/1/status (409 Conflict — перевод в InProgress без assignee)",
+			"request": {
+				"method": "PATCH",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					},
+					{
+						"key": "Accept",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"status\": \"InProgress\"\n}"
+				},
+				"url": {
+					"raw": "http://localhost:5000/api/tickets/1/status",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "5000",
+					"path": [
+						"api",
+						"tickets",
+						"1",
+						"status"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "6. PATCH /api/tickets/1/assignee (200 OK — назначение оператора)",
+			"request": {
+				"method": "PATCH",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					},
+					{
+						"key": "Accept",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"assigneeUserId\": 3\n}"
+				},
+				"url": {
+					"raw": "http://localhost:5000/api/tickets/1/assignee",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "5000",
+					"path": [
+						"api",
+						"tickets",
+						"1",
+						"assignee"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "7. PATCH /api/tickets/1/status (200 OK — перевод в InProgress после назначения)",
+			"request": {
+				"method": "PATCH",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					},
+					{
+						"key": "Accept",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"status\": \"InProgress\"\n}"
+				},
+				"url": {
+					"raw": "http://localhost:5000/api/tickets/1/status",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "5000",
+					"path": [
+						"api",
+						"tickets",
+						"1",
+						"status"
+					]
+				}
+			},
+			"response": []
+		}
+	]
+}
