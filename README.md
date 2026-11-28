@@ -35,11 +35,37 @@
 - **Документация ЛР8:**
   - [Отчет по REST API талонов очереди (reports/lab-08.md)](docs/reports/lab-08.md)
   - [Коллекция Postman для тестирования API (api-collection/tickets.postman_collection.json)](docs/api-collection/tickets.postman_collection.json)
+- **Документация ЛР9:**
+  - [Отчет по проектированию PostgreSQL и SQL (reports/lab-09.md)](docs/reports/lab-09.md)
+  - [DDL-схема базы данных (db/schema.sql)](db/schema.sql)
+  - [Тестовые данные (db/seed.sql)](db/seed.sql)
+  - [Аналитические запросы (db/queries.sql)](db/queries.sql)
 
 ---
 
 ## Преподаватель
 - **GitHub:** [@martitrofan](https://github.com/martitrofan)
+
+---
+
+## Инструкция по развертыванию базы данных (PostgreSQL, ЛР9)
+Для инициализации схемы и загрузки тестовых данных в СУБД PostgreSQL выполните:
+
+```bash
+# Создание базы данных (если не создана)
+createdb mfc_queue_db
+
+# Применение схемы таблиц, ключей, ограничений CHECK и индексов
+psql -d mfc_queue_db -f db/schema.sql
+
+# Наполнение тестовыми данными (все 4 статуса очереди)
+psql -d mfc_queue_db -f db/seed.sql
+
+# Запуск обязательных проверочных запросов (фильтр, JOIN, GROUP BY)
+psql -d mfc_queue_db -f db/queries.sql
+```
+
+> **Важно:** Пароли и локальные параметры подключения хранятся в переменных среды и не коммитятся в Git. Повторный запуск `schema.sql` безопасен благодаря каскадному удалению таблиц `DROP TABLE IF EXISTS ... CASCADE`.
 
 ---
 
