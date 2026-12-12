@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using Backend.Data;
 using Backend.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -5,10 +7,17 @@ var builder = WebApplication.CreateBuilder(args);
 // 1. Регистрация контроллеров
 builder.Services.AddControllers();
 
-// 2. Регистрация сервисов в контейнере внедрения зависимостей (DI)
+// 2. Подключение строки соединения и регистрация DbContext (PostgreSQL / Npgsql)
+var connectionString = builder.Configuration.GetConnectionString("Default") 
+    ?? "Host=localhost;Port=5432;Database=mfc_queue_db;Username=postgres;Password=postgres";
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(connectionString));
+
+// 3. Регистрация сервисов в DI
 builder.Services.AddScoped<ITicketService, TicketService>();
 
-// 3. Подключение Swagger / OpenAPI
+// 4. Подключение Swagger / OpenAPI
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
@@ -16,13 +25,31 @@ builder.Services.AddSwaggerGen(c =>
     {
         Title = "ИС МФЦ — Электронная очередь (Web API)",
         Version = "v1",
-        Description = "Учебный каркас Web API по курсу «РИС и Web» (КГЭУ, 2026/2027)"
+        Description = "Серверный REST API электронной очереди МФЦ (КГЭУ, 2026/2027)"
     });
 });
 
 var app = builder.Build();
 
-// 4. Настройка Middleware
+// 5. Автоматическое применение миграций при запуске (если база доступна)
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    try
+    {
+        if (db.Database.IsRelational())
+        {
+            db.Database.Migrate();
+        }
+    }
+    catch (Exception ex)
+    {
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        logger.LogWarning("EF Core Database.Migrate() пропущена (PostgreSQL не запущен локально): {Error}", ex.Message);
+    }
+}
+
+// 6. Middleware
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -33,8 +60,7 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-// 5. Служебный эндпоинт проверки доступности процесса (Liveness Probe, Шаг F)
-// Не принимает параметров и тела заявки: возвращает 200 OK и статус Healthy
+// 7. Служебные эндпоинты
 app.MapGet("/health", () => Results.Ok(new
 {
     status = "Healthy",
@@ -42,15 +68,14 @@ app.MapGet("/health", () => Results.Ok(new
     timestamp = DateTime.UtcNow
 }));
 
-// 6. Служебный эндпоинт информации о приложении (Шаг F)
 app.MapGet("/info", (IWebHostEnvironment env) => Results.Ok(new
 {
     application = "ИС Управления приемом граждан и электронной очередью МФЦ (Web API)",
     environment = env.EnvironmentName,
-    lab = "ЛР7: каркас ASP.NET Core Web API",
+    lab = "ЛР10: сервер пишет в базу (EF Core + PostgreSQL)",
     course = "РИС и Web (КГЭУ, 2026/2027)",
     port = 5000,
-    storageNote = "Данные заявок хранятся в оперативной памяти процесса; персистентность в PostgreSQL реализуется в ЛР9-10"
+    storage = "PostgreSQL via EF Core"
 }));
 
 app.MapControllers();
