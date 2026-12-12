@@ -42,7 +42,7 @@ CREATE TABLE tickets (
     number VARCHAR(30) NOT NULL UNIQUE,
     title VARCHAR(100) NOT NULL,
     site_id INT NOT NULL REFERENCES services(id) ON DELETE RESTRICT,
-    description TEXT NOT NULL,
+    description VARCHAR(500) NOT NULL,
     status VARCHAR(20) NOT NULL CHECK (status IN ('New', 'InProgress', 'Closed', 'Cancelled')),
     created_by_user_id INT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     assignee_user_id INT REFERENCES users(id) ON DELETE SET NULL,

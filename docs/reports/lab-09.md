@@ -19,7 +19,7 @@
 
 ```text
 db/
-├── schema.sql      # Таблицы users, services, tickets, ограничения PK/FK/CHECK, индексы
+├── schema.sql      # Таблицы users, services, tickets, ограничения PK/FK/CHECK, явные varchar(n) (без неограниченного text), индексы
 ├── seed.sql        # Наполнение: 4 пользователя, 4 услуги, 5 талонов во всех 4 статусах
 └── queries.sql     # Обязательные запросы: фильтр, JOIN, GROUP BY, агрегаты, тест CHECK
 ```
