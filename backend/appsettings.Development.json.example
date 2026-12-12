@@ -1,0 +1,17 @@
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*",
+  "ConnectionStrings": {
+    "Default": "Host=localhost;Port=5432;Database=mfc_queue_db;Username=YOUR_USERNAME;Password=YOUR_PASSWORD"
+  },
+  "Jwt": {
+    "Key": "YOUR_LONG_SECRET_KEY_AT_LEAST_32_CHARS_LONG!",
+    "Issuer": "MfcQueueApi",
+    "Audience": "MfcQueueClient"
+  }
+}

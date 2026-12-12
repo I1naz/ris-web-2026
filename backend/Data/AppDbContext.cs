@@ -57,7 +57,7 @@ public class AppDbContext : DbContext
             entity.HasIndex(e => e.Number).IsUnique();
             entity.Property(e => e.Title).HasColumnName("title").HasMaxLength(100).IsRequired();
             entity.Property(e => e.SiteId).HasColumnName("site_id").IsRequired();
-            entity.Property(e => e.Description).HasColumnName("description").IsRequired();
+            entity.Property(e => e.Description).HasColumnName("description").HasMaxLength(500).IsRequired();
             entity.Property(e => e.Status).HasColumnName("status").HasMaxLength(20).IsRequired();
             entity.Property(e => e.CreatedByUserId).HasColumnName("created_by_user_id").IsRequired();
             entity.Property(e => e.AssigneeUserId).HasColumnName("assignee_user_id");

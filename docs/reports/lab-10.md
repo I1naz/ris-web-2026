@@ -23,7 +23,7 @@
 | `Number` | `number` | `VARCHAR(30)` | `NOT NULL UNIQUE` |
 | `Title` | `title` | `VARCHAR(100)` | `NOT NULL`, длина 5..80 |
 | `SiteId` | `site_id` | `INT REFERENCES services(id)` | `NOT NULL`, индекс `tickets_site_id_idx` |
-| `Description` | `description` | `TEXT` | `NOT NULL` |
+| `Description` | `description` | `VARCHAR(500)` | `NOT NULL`, ограничение длины по модели данных |
 | `Status` | `status` | `VARCHAR(20)` | `CHECK status IN ('New', 'InProgress', 'Closed', 'Cancelled')`, индекс `tickets_status_idx` |
 | `CreatedByUserId` | `created_by_user_id` | `INT REFERENCES users(id)` | `NOT NULL`, внешний ключ |
 | `AssigneeUserId` | `assignee_user_id` | `INT REFERENCES users(id)` | `NULLABLE`, внешний ключ |
