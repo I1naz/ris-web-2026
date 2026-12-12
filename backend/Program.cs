@@ -9,21 +9,34 @@ using Backend.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Регистрация контроллеров
+// 1. Настройка CORS для взаимодействия с frontend на http://localhost:5173 (ЛР12, Шаг 4)
+const string FrontEndCorsPolicy = "FrontEndCorsPolicy";
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(FrontEndCorsPolicy, policy =>
+    {
+        policy.WithOrigins("http://localhost:5173")
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials();
+    });
+});
+
+// 2. Регистрация контроллеров
 builder.Services.AddControllers();
 
-// 2. Регистрация DbContext (PostgreSQL)
+// 3. Регистрация DbContext (PostgreSQL)
 var connectionString = builder.Configuration.GetConnectionString("Default") 
     ?? "Host=localhost;Port=5432;Database=mfc_queue_db;Username=postgres;Password=postgres";
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
 
-// 3. Сервисы аутентификации и бизнес-логики в DI
+// 4. Сервисы аутентификации и бизнес-логики в DI
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITicketService, TicketService>();
 
-// 4. Настройка JWT Bearer аутентификации
+// 5. Настройка JWT Bearer аутентификации
 var jwtKey = builder.Configuration["Jwt:Key"] ?? "SecretKeyForCourseProjectMfcQueueSystem2026SecureKey!";
 var issuer = builder.Configuration["Jwt:Issuer"] ?? "MfcQueueApi";
 var audience = builder.Configuration["Jwt:Audience"] ?? "MfcQueueClient";
@@ -52,7 +65,7 @@ builder.Services.AddAuthentication(options =>
 
 builder.Services.AddAuthorization();
 
-// 5. Подключение Swagger с поддержкой кнопки Bearer Token
+// 6. Подключение Swagger с поддержкой Bearer Token
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
@@ -91,7 +104,7 @@ builder.Services.AddSwaggerGen(c =>
 
 var app = builder.Build();
 
-// 6. Миграции
+// 7. Применение миграций при запуске
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -109,7 +122,7 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-// 7. Middleware конвейер
+// 8. Конвейер Middleware
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -120,10 +133,13 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+// Применение политики CORS ДО аутентификации и контроллеров
+app.UseCors(FrontEndCorsPolicy);
+
 app.UseAuthentication();
 app.UseAuthorization();
 
-// 8. Служебные эндпоинты
+// 9. Служебные эндпоинты
 app.MapGet("/health", () => Results.Ok(new
 {
     status = "Healthy",
@@ -135,10 +151,10 @@ app.MapGet("/info", (IWebHostEnvironment env) => Results.Ok(new
 {
     application = "ИС Управления приемом граждан и электронной очередью МФЦ (Web API)",
     environment = env.EnvironmentName,
-    lab = "ЛР11: вход и права (JWT + RBAC + PasswordHash)",
+    lab = "ЛР12: сквозная сборка (Vue 5173 + ASP.NET Core 5000 + PostgreSQL)",
     course = "РИС и Web (КГЭУ, 2026/2027)",
     port = 5000,
-    auth = "JWT Bearer with Role-Based Access Control"
+    cors = "http://localhost:5173 allowed"
 }));
 
 app.MapControllers();

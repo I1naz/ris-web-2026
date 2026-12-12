@@ -1,17 +1,26 @@
 import { mockGetTickets, mockCreateTicket, force500, setForce500 } from './mockTickets'
 
-// Адрес API берется строго из переменной окружения Vite (Шаг A)
 const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
 
-// Флаг переключения источников: true — mock, false — реальный fetch к ASP.NET Core
-export const USE_MOCK = true
+// В ЛР12 Mock отключен: запросы идут напрямую на бэкенд ASP.NET Core :5000
+export const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
 
-// Экспорт управления флагом ошибки 500 для тестов
 export { force500, setForce500 }
 
+// Хелпер для получения сохраненного токена авторизации
+function getAuthHeaders() {
+  const token = localStorage.getItem('mfc_token')
+  const headers = {
+    'Accept': 'application/json'
+  }
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`
+  }
+  return headers
+}
+
 /**
- * Получение списка талонов
- * @returns {Promise<Array>}
+ * Получение списка талонов очереди
  */
 export async function getTickets() {
   if (USE_MOCK) {
@@ -24,11 +33,10 @@ export async function getTickets() {
     return res.data
   }
 
-  // Реальная ветка fetch
   try {
     const response = await fetch(`${baseUrl}/api/tickets`, {
       method: 'GET',
-      headers: { 'Accept': 'application/json' }
+      headers: getAuthHeaders()
     })
 
     if (!response.ok) {
@@ -39,7 +47,6 @@ export async function getTickets() {
 
     return await response.json()
   } catch (error) {
-    // Сетевая ошибка (сервер не запущен / нет связи) не подменяется кодом 500
     if (error.status) throw error
     const netErr = new Error('Нет связи с сервером (Network Error: проверьте запуск бэкенда на порту 5000)')
     netErr.isNetworkError = true
@@ -49,8 +56,6 @@ export async function getTickets() {
 
 /**
  * Регистрация нового талона
- * @param {Object} body { title, siteId, description }
- * @returns {Promise<Object>}
  */
 export async function createTicket(body) {
   if (USE_MOCK) {
@@ -63,14 +68,15 @@ export async function createTicket(body) {
     return res.data
   }
 
-  // Реальная ветка fetch
   try {
+    const headers = {
+      ...getAuthHeaders(),
+      'Content-Type': 'application/json'
+    }
+
     const response = await fetch(`${baseUrl}/api/tickets`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
+      headers,
       body: JSON.stringify(body)
     })
 
@@ -89,8 +95,66 @@ export async function createTicket(body) {
     return await response.json()
   } catch (error) {
     if (error.status) throw error
-    const netErr = new Error('Нет связи с сервером (Network Error: проверьте соединение)')
+    const netErr = new Error('Нет связи с сервером (Network Error)')
     netErr.isNetworkError = true
     throw netErr
   }
+}
+
+/**
+ * Назначение оператора на талон (PATCH /api/tickets/{id}/assignee)
+ */
+export async function assignTicket(id, assigneeUserId) {
+  const headers = {
+    ...getAuthHeaders(),
+    'Content-Type': 'application/json'
+  }
+
+  const response = await fetch(`${baseUrl}/api/tickets/${id}/assignee`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ assigneeUserId })
+  })
+
+  if (!response.ok) {
+    let errorMsg = `Ошибка назначения (${response.status})`
+    try {
+      const data = await response.json()
+      if (data.detail || data.title) errorMsg = data.detail || data.title
+    } catch (_) {}
+    const err = new Error(errorMsg)
+    err.status = response.status
+    throw err
+  }
+
+  return await response.json()
+}
+
+/**
+ * Изменение статуса талона (PATCH /api/tickets/{id}/status)
+ */
+export async function updateTicketStatus(id, status) {
+  const headers = {
+    ...getAuthHeaders(),
+    'Content-Type': 'application/json'
+  }
+
+  const response = await fetch(`${baseUrl}/api/tickets/${id}/status`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ status })
+  })
+
+  if (!response.ok) {
+    let errorMsg = `Ошибка изменения статуса (${response.status})`
+    try {
+      const data = await response.json()
+      if (data.detail || data.title) errorMsg = data.detail || data.title
+    } catch (_) {}
+    const err = new Error(errorMsg)
+    err.status = response.status
+    throw err
+  }
+
+  return await response.json()
 }
