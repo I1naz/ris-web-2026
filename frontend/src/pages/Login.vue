@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { setCurrentUser } from '../api/authStore'
 
 const router = useRouter()
 
@@ -20,6 +21,36 @@ async function onLogin() {
   }
 
   isLoading.value = true
+
+  // Если включен Mock-режим (VITE_USE_MOCK=true), аутентификация работает локально без БД
+  const isMock = import.meta.env.VITE_USE_MOCK === 'true'
+  if (isMock) {
+    setTimeout(() => {
+      const users = {
+        'kiosk_admin': { id: 1, login: 'kiosk_admin', fullName: 'Администратор зала', role: 'Registrar', windowNumber: null, pass: 'Registrar2026!' },
+        'operator_01': { id: 2, login: 'operator_01', fullName: 'Каримов Р. Р.', role: 'Operator', windowNumber: 3, pass: 'Operator2026!' },
+        'operator_02': { id: 3, login: 'operator_02', fullName: 'Фахрутдинова Л. И.', role: 'Operator', windowNumber: 5, pass: 'Operator2026!' }
+      }
+
+      const found = users[form.value.login]
+      if (found && found.pass === form.value.password) {
+        localStorage.setItem('mfc_token', 'mock_jwt_token_demo_2026')
+        setCurrentUser({
+          id: found.id,
+          login: found.login,
+          fullName: found.fullName,
+          role: found.role,
+          windowNumber: found.windowNumber
+        })
+        isLoading.value = false
+        router.push('/')
+      } else {
+        isLoading.value = false
+        error.value = 'Неверный логин или пароль.'
+      }
+    }, 400)
+    return
+  }
 
   try {
     const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'

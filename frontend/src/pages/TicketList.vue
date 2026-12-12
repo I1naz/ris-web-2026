@@ -1,14 +1,14 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { getTickets, setForce500 } from '../api/tickets'
+import { getTickets, assignTicket, updateTicketStatus, setForce500 } from '../api/tickets'
 import TicketTable from '../components/TicketTable.vue'
 
-// Единственное состояние UI для исключения одновременного показа:
-// 'loading' | 'empty' | 'data' | 'error'
+// Единственное состояние UI: 'loading' | 'empty' | 'data' | 'error'
 const uiState = ref('loading')
 const tickets = ref([])
 const errorMessage = ref('')
 const test500Active = ref(false)
+const actionNotice = ref('')
 
 async function fetchTicketsList() {
   uiState.value = 'loading'
@@ -25,7 +25,6 @@ async function fetchTicketsList() {
     }
   } catch (err) {
     uiState.value = 'error'
-
     if (err.isNetworkError) {
       errorMessage.value = 'Нет связи с сервером: сетевое соединение недоступно или сервер не запущен.'
     } else if (err.status === 500) {
@@ -36,6 +35,35 @@ async function fetchTicketsList() {
       errorMessage.value = err.message || 'Произошла непредвиденная ошибка.'
     }
   }
+}
+
+async function onAssigneeChanged({ id, assigneeUserId }) {
+  actionNotice.value = ''
+  try {
+    await assignTicket(id, assigneeUserId)
+    await fetchTicketsList()
+    showNotice(`Окно приема для талона #${id} успешно сохранено!`)
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+async function onStatusChanged({ id, status }) {
+  actionNotice.value = ''
+  try {
+    await updateTicketStatus(id, status)
+    await fetchTicketsList()
+    showNotice(`Статус талона #${id} успешно изменен!`)
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+function showNotice(text) {
+  actionNotice.value = text
+  setTimeout(() => {
+    if (actionNotice.value === text) actionNotice.value = ''
+  }, 3500)
 }
 
 function toggleTest500() {
@@ -54,7 +82,6 @@ onMounted(() => {
     <div class="section-header">
       <h2>Текущая электронная очередь талонов</h2>
       <div class="header-actions">
-        <!-- Кнопка учебного тестирования ошибки 500 для ЛР6 -->
         <button
           type="button"
           class="btn-test"
@@ -65,6 +92,11 @@ onMounted(() => {
         </button>
         <span v-if="uiState === 'data'" class="badge">Всего талонов: {{ tickets.length }}</span>
       </div>
+    </div>
+
+    <!-- Уведомление об успешном вызове -->
+    <div v-if="actionNotice" class="notice-banner">
+      {{ actionNotice }}
     </div>
 
     <!-- 1. Состояние: ЗАГРУЗКА (loading) -->
@@ -90,7 +122,11 @@ onMounted(() => {
 
     <!-- 4. Состояние: ДАННЫЕ (data) -->
     <div v-else-if="uiState === 'data'">
-      <TicketTable :items="tickets" />
+      <TicketTable 
+        :items="tickets" 
+        @assignee-changed="onAssigneeChanged"
+        @status-changed="onStatusChanged"
+      />
     </div>
   </section>
 </template>
@@ -121,82 +157,92 @@ onMounted(() => {
   gap: 12px;
 }
 
+.notice-banner {
+  background-color: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+  padding: 10px 14px;
+  border-radius: 6px;
+  margin-bottom: 16px;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.badge {
+  background-color: #e2e8f0;
+  color: #334155;
+  font-size: 0.85rem;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-weight: 600;
+}
+
 .btn-test {
   padding: 6px 12px;
-  font-size: 0.8rem;
-  font-weight: 600;
   border-radius: 6px;
   border: 1px dashed #cbd5e1;
-  background: #f8fafc;
+  background-color: #f8fafc;
   color: #64748b;
+  font-size: 0.8rem;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .btn-test:hover {
-  background: #fee2e2;
-  border-color: #ef4444;
+  background-color: #fee2e2;
+  border-color: #fca5a5;
   color: #dc2626;
 }
 
 .btn-test.active {
-  background: #fee2e2;
-  border-color: #ef4444;
-  color: #b91c1c;
-}
-
-.badge {
-  background: #f1f5f9;
-  color: #475569;
-  padding: 4px 10px;
-  border-radius: 12px;
-  font-size: 0.85rem;
+  background-color: #ef4444;
+  border-color: #dc2626;
+  color: #ffffff;
   font-weight: 600;
 }
 
 .state-container {
-  padding: 48px 16px;
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 20px;
   background-color: #f8fafc;
-  border-radius: 8px;
   border: 1px dashed #cbd5e1;
-}
-
-.loading-state p {
-  color: #64748b;
-  font-weight: 500;
-  margin-top: 12px;
+  border-radius: 8px;
+  text-align: center;
 }
 
 .spinner {
   width: 36px;
   height: 36px;
-  margin: 0 auto;
   border: 3px solid #e2e8f0;
   border-top-color: #2563eb;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
+  margin-bottom: 14px;
 }
 
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
 
-.empty-title {
+.empty-title, .error-title {
   font-size: 1.15rem;
   font-weight: 600;
-  color: #334155;
-  margin-bottom: 4px;
+  color: #1e293b;
+  margin: 0 0 6px 0;
 }
 
-.empty-subtitle {
+.empty-subtitle, .error-detail {
+  font-size: 0.95rem;
   color: #64748b;
-  margin-bottom: 20px;
+  margin: 0 0 18px 0;
 }
 
 .error-state {
-  border-color: #fca5a5;
-  background-color: #fef2f2;
+  background-color: #fff1f2;
+  border-color: #fecdd3;
 }
 
 .error-icon {
@@ -205,27 +251,23 @@ onMounted(() => {
 }
 
 .error-title {
-  font-size: 1.15rem;
-  font-weight: 600;
-  color: #991b1b;
-  margin-bottom: 6px;
+  color: #be123c;
 }
 
 .error-detail {
-  color: #b91c1c;
-  margin-bottom: 20px;
+  color: #9f1239;
 }
 
 .btn {
-  padding: 10px 18px;
+  display: inline-block;
+  padding: 8px 16px;
   border-radius: 6px;
-  font-size: 0.95rem;
-  font-weight: 600;
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 500;
   cursor: pointer;
   border: none;
-  text-decoration: none;
-  display: inline-block;
-  transition: background-color 0.15s;
+  transition: all 0.15s ease;
 }
 
 .btn-primary {
