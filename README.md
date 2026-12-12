@@ -44,6 +44,9 @@
   - [Отчет по EF Core и персистентности в PostgreSQL (reports/lab-10.md)](docs/reports/lab-10.md)
   - [Класс контекста БД (backend/Data/AppDbContext.cs)](backend/Data/AppDbContext.cs)
   - [Миграции EF Core (backend/Migrations/)](backend/Migrations/)
+- **Документация ЛР11:**
+  - [Матрица ролей и прав доступа (role-matrix.md)](docs/role-matrix.md)
+  - [Отчет по входу и правам (reports/lab-11.md)](docs/reports/lab-11.md)
 
 ---
 
@@ -52,7 +55,7 @@
 
 ---
 
-## Инструкция по развертыванию базы данных (PostgreSQL, ЛР9–ЛР10)
+## Инструкция по развертыванию базы данных (PostgreSQL, ЛР9–ЛР11)
 Для инициализации схемы и загрузки тестовых данных в СУБД PostgreSQL выполните:
 
 ```bash

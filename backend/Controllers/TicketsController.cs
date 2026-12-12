@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Backend.Dtos;
 using Backend.Services;
@@ -19,21 +21,25 @@ public class TicketsController : ControllerBase
     }
 
     /// <summary>
-    /// Получить список всех талонов очереди
+    /// Получить список всех талонов очереди (доступно авторизованным сотрудникам)
     /// </summary>
     [HttpGet]
+    [Authorize]
     [ProducesResponseType(typeof(IEnumerable<TicketResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public IActionResult GetAll()
     {
         var tickets = _ticketService.GetAll();
-        return Ok(tickets); // Пустой список возвращает 200 OK и []
+        return Ok(tickets);
     }
 
     /// <summary>
     /// Получить один талон по первичному ключу ID
     /// </summary>
     [HttpGet("{id:int}")]
+    [Authorize]
     [ProducesResponseType(typeof(TicketResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public IActionResult GetById(int id)
     {
@@ -52,10 +58,13 @@ public class TicketsController : ControllerBase
     }
 
     /// <summary>
-    /// Создать новый талон (статус всегда New, id и number формируются сервером)
+    /// Создать новый талон (доступно только роли Registrar / Kiosk)
     /// </summary>
     [HttpPost]
+    [Authorize(Roles = "Registrar,Manager")]
     [ProducesResponseType(typeof(TicketResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public IActionResult Create([FromBody] CreateTicketRequest request)
@@ -67,12 +76,14 @@ public class TicketsController : ControllerBase
 
         try
         {
-            var created = _ticketService.Create(request);
+            var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            int.TryParse(userIdStr, out var creatorUserId);
+
+            var created = _ticketService.Create(request, creatorUserId);
             return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
         }
         catch (Exception ex)
         {
-            // Безопасное логирование на сервере без передачи stack trace клиенту (Требование ЛР8, Шаг H)
             _logger.LogError("CreateTicket failed; siteId={SiteId}; error={ErrorType}", request.SiteId, ex.GetType().Name);
 
             return StatusCode(StatusCodes.Status500InternalServerError, new ProblemDetails
@@ -85,10 +96,13 @@ public class TicketsController : ControllerBase
     }
 
     /// <summary>
-    /// Назначить исполнителя/окно (PATCH /api/tickets/{id}/assignee)
+    /// Назначить исполнителя/окно (доступно только регистраторам и менеджерам зала)
     /// </summary>
     [HttpPatch("{id:int}/assignee")]
+    [Authorize(Roles = "Registrar,Manager")]
     [ProducesResponseType(typeof(TicketResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
@@ -125,10 +139,13 @@ public class TicketsController : ControllerBase
     }
 
     /// <summary>
-    /// Изменить статус талона (PATCH /api/tickets/{id}/status)
+    /// Изменить статус талона (Оператор может менять статус только назначенного ему талона!)
     /// </summary>
     [HttpPatch("{id:int}/status")]
+    [Authorize(Roles = "Operator,Manager,Registrar")]
     [ProducesResponseType(typeof(TicketResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
@@ -139,7 +156,15 @@ public class TicketsController : ControllerBase
             return BadRequest(ModelState);
         }
 
-        var (found, conflict, errorMessage, result) = _ticketService.UpdateStatus(id, request);
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        int.TryParse(userIdStr, out var currentUserId);
+        var currentUserRole = User.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
+
+        var (found, forbidden, conflict, errorMessage, result) = _ticketService.UpdateStatus(
+            id, 
+            request, 
+            currentUserId, 
+            currentUserRole);
 
         if (!found)
         {
@@ -148,6 +173,16 @@ public class TicketsController : ControllerBase
                 Status = StatusCodes.Status404NotFound,
                 Title = "Талон не найден",
                 Detail = $"Талон с id={id} не найден."
+            });
+        }
+
+        if (forbidden)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new ProblemDetails
+            {
+                Status = StatusCodes.Status403Forbidden,
+                Title = "Доступ запрещен",
+                Detail = errorMessage
             });
         }
 

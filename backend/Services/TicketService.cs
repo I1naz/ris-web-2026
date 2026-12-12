@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Backend.Data;
 using Backend.Dtos;
@@ -17,7 +18,7 @@ public class TicketService : ITicketService
         _logger = logger;
     }
 
-    public string GetServiceStatus() => "TicketService is operational (PostgreSQL with EF Core)";
+    public string GetServiceStatus() => "TicketService is operational (PostgreSQL with EF Core & RBAC)";
 
     public IEnumerable<TicketResponse> GetAll()
     {
@@ -58,9 +59,8 @@ public class TicketService : ITicketService
         };
     }
 
-    public TicketResponse Create(CreateTicketRequest request)
+    public TicketResponse Create(CreateTicketRequest request, int creatorUserId)
     {
-        // Убедимся, что есть хотя бы один системный регистратор
         EnsureSeedData();
 
         var ticket = new Ticket
@@ -69,7 +69,7 @@ public class TicketService : ITicketService
             SiteId = request.SiteId,
             Description = request.Description.Trim(),
             Status = "New",
-            CreatedByUserId = 1,
+            CreatedByUserId = creatorUserId > 0 ? creatorUserId : 1,
             AssigneeUserId = null,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = null
@@ -78,7 +78,6 @@ public class TicketService : ITicketService
         _db.Tickets.Add(ticket);
         _db.SaveChanges();
 
-        // Формирование уникального читаемого номера талона
         ticket.Number = $"TKT-2026-{ticket.Id:D4}";
         _db.SaveChanges();
 
@@ -127,36 +126,46 @@ public class TicketService : ITicketService
         });
     }
 
-    public (bool Found, bool Conflict, string? ErrorMessage, TicketResponse? Result) UpdateStatus(int id, UpdateStatusRequest request)
+    public (bool Found, bool Forbidden, bool Conflict, string? ErrorMessage, TicketResponse? Result) UpdateStatus(
+        int id, 
+        UpdateStatusRequest request, 
+        int currentUserId, 
+        string currentUserRole)
     {
         var ticket = _db.Tickets.FirstOrDefault(t => t.Id == id);
         if (ticket == null)
         {
-            return (false, false, null, null);
+            return (false, false, false, null, null);
+        }
+
+        // Проверка прав по матрице ролей (ЛР11, Шаг F методички):
+        // Если текущий пользователь - Оператор (Operator), он может менять статус ТОЛЬКО СВОЕЙ назначенной заявки!
+        if (currentUserRole == "Operator" && ticket.AssigneeUserId != currentUserId)
+        {
+            return (true, true, false, "Доступ запрещен (403 Forbidden): оператор не имеет права менять статус чужого талона.", null);
         }
 
         var validStatuses = new[] { "New", "InProgress", "Closed", "Cancelled" };
         if (!validStatuses.Contains(request.Status))
         {
-            return (true, true, $"Недопустимый статус '{request.Status}'. Разрешены только: New, InProgress, Closed, Cancelled.", null);
+            return (true, false, true, $"Недопустимый статус '{request.Status}'.", null);
         }
 
-        // Правило: нельзя переводить в InProgress без назначенного исполнителя (HTTP 409)
         if (request.Status == "InProgress" && ticket.AssigneeUserId == null)
         {
-            return (true, true, "Переход в статус 'InProgress' невозможен: оператор не назначен (assigneeUserId is null).", null);
+            return (true, false, true, "Переход в статус 'InProgress' невозможен: оператор не назначен (assigneeUserId is null).", null);
         }
 
         if (ticket.Status is "Closed" or "Cancelled")
         {
-            return (true, true, $"Изменение статуса невозможно: талон уже находится в терминальном статусе '{ticket.Status}'.", null);
+            return (true, false, true, $"Изменение статуса невозможно: талон уже находится в терминальном статусе '{ticket.Status}'.", null);
         }
 
         ticket.Status = request.Status;
         ticket.UpdatedAt = DateTime.UtcNow;
         _db.SaveChanges();
 
-        return (true, false, null, new TicketResponse
+        return (true, false, false, null, new TicketResponse
         {
             Id = ticket.Id,
             Number = ticket.Number,
@@ -174,15 +183,18 @@ public class TicketService : ITicketService
     {
         if (!_db.Users.Any())
         {
-            _db.Users.Add(new User
+            var hasher = new PasswordHasher<User>();
+            var registrar = new User
             {
                 Id = 1,
                 Login = "kiosk_admin",
                 FullName = "Администратор зала МФЦ",
                 Role = "Registrar",
                 IsActive = true
-            });
-            _db.Users.Add(new User
+            };
+            registrar.PasswordHash = hasher.HashPassword(registrar, "Registrar2026!");
+
+            var operator1 = new User
             {
                 Id = 2,
                 Login = "operator_01",
@@ -190,7 +202,21 @@ public class TicketService : ITicketService
                 Role = "Operator",
                 WindowNumber = 3,
                 IsActive = true
-            });
+            };
+            operator1.PasswordHash = hasher.HashPassword(operator1, "Operator2026!");
+
+            var operator2 = new User
+            {
+                Id = 3,
+                Login = "operator_02",
+                FullName = "Фахрутдинова Лилия Ильдаровна",
+                Role = "Operator",
+                WindowNumber = 5,
+                IsActive = true
+            };
+            operator2.PasswordHash = hasher.HashPassword(operator2, "Operator2026!");
+
+            _db.Users.AddRange(registrar, operator1, operator2);
             _db.SaveChanges();
         }
 

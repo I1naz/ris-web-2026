@@ -4,91 +4,158 @@ import { useRouter } from 'vue-router'
 
 const router = useRouter()
 
-const loginForm = ref({
-  username: '',
+const form = ref({
+  login: '',
   password: ''
 })
 
-function handleLogin() {
-  alert(`Выполнен вход сотрудника: ${loginForm.value.username || 'Администратор зала'}`)
-  router.push('/')
-}
+const error = ref('')
+const isLoading = ref(false)
 
-function handleBack() {
-  router.push('/')
+async function onLogin() {
+  error.value = ''
+  if (!form.value.login || !form.value.password) {
+    error.value = 'Заполните логин и пароль.'
+    return
+  }
+
+  isLoading.value = true
+
+  try {
+    const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
+    const res = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(form.value)
+    })
+
+    if (!res.ok) {
+      if (res.status === 401) {
+        error.value = 'Неверный логин или пароль.'
+      } else {
+        error.value = `Ошибка сервера (${res.status}).`
+      }
+      return
+    }
+
+    const data = await res.json()
+    // Сохранение токена и роли в localStorage
+    localStorage.setItem('mfc_token', data.token)
+    localStorage.setItem('mfc_user', JSON.stringify({
+      id: data.userId,
+      login: data.login,
+      fullName: data.fullName,
+      role: data.role,
+      windowNumber: data.windowNumber
+    }))
+
+    // Переход к очереди
+    router.push('/')
+  } catch (err) {
+    error.value = 'Нет связи с сервером аутентификации.'
+  } finally {
+    isLoading.value = false
+  }
 }
 </script>
 
 <template>
-  <section class="screen-section login-section">
-    <div class="section-header">
-      <h2>Вход в рабочее место сотрудника МФЦ</h2>
+  <section class="screen-section">
+    <div class="login-card">
+      <h2>Авторизация сотрудника МФЦ</h2>
+      <p class="subtitle">Введите учетные данные оператора или регистратора</p>
+
+      <div v-if="error" class="error-banner">{{ error }}</div>
+
+      <form @submit.prevent="onLogin">
+        <div class="form-group">
+          <label for="login">Логин</label>
+          <input
+            id="login"
+            v-model="form.login"
+            type="text"
+            placeholder="Например: kiosk_admin или operator_01"
+            :disabled="isLoading"
+            autofocus
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="password">Пароль</label>
+          <input
+            id="password"
+            v-model="form.password"
+            type="password"
+            placeholder="••••••••"
+            :disabled="isLoading"
+          />
+        </div>
+
+        <button type="submit" class="btn btn-primary" :disabled="isLoading">
+          {{ isLoading ? 'Проверка данных…' : 'Войти в систему' }}
+        </button>
+      </form>
+
+      <div class="demo-hints">
+        <p><strong>Учебные учетные записи:</strong></p>
+        <ul>
+          <li><code>kiosk_admin</code> / <code>Registrar2026!</code> (Регистратор)</li>
+          <li><code>operator_01</code> / <code>Operator2026!</code> (Оператор окна 3)</li>
+          <li><code>operator_02</code> / <code>Operator2026!</code> (Оператор окна 5)</li>
+        </ul>
+      </div>
     </div>
-
-    <form class="app-form login-form" @submit.prevent="handleLogin">
-      <div class="form-group">
-        <label for="username">Имя пользователя (логин)</label>
-        <input
-          id="username"
-          name="username"
-          v-model="loginForm.username"
-          type="text"
-          placeholder="Введите логин (например: operator1)"
-          required
-          autofocus
-        />
-      </div>
-
-      <div class="form-group">
-        <label for="password">Пароль учетной записи</label>
-        <input
-          id="password"
-          name="password"
-          v-model="loginForm.password"
-          type="password"
-          placeholder="Введите пароль"
-          required
-        />
-      </div>
-
-      <div class="form-actions">
-        <button type="submit" class="btn btn-primary">Войти в систему</button>
-        <button type="button" class="btn btn-secondary" @click="handleBack">Назад к очереди</button>
-      </div>
-    </form>
   </section>
 </template>
 
 <style scoped>
 .screen-section {
+  display: flex;
+  justify-content: center;
+  padding: 40px 16px;
+}
+
+.login-card {
   width: 100%;
+  max-width: 440px;
+  background: #ffffff;
+  padding: 32px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
 }
 
-.section-header {
-  margin-bottom: 20px;
-  border-bottom: 1px solid #f1f5f9;
-  padding-bottom: 12px;
-}
-
-.section-header h2 {
-  font-size: 1.25rem;
-  margin: 0;
+.login-card h2 {
+  margin: 0 0 6px 0;
+  font-size: 1.35rem;
   color: #1e293b;
 }
 
-.login-form {
-  max-width: 420px;
+.subtitle {
+  color: #64748b;
+  font-size: 0.9rem;
+  margin: 0 0 20px 0;
+}
+
+.error-banner {
+  background: #fef2f2;
+  border: 1px solid #f87171;
+  color: #b91c1c;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  margin-bottom: 16px;
 }
 
 .form-group {
-  margin-bottom: 18px;
+  margin-bottom: 16px;
   display: flex;
   flex-direction: column;
 }
 
 .form-group label {
+  font-size: 0.85rem;
   font-weight: 600;
-  font-size: 0.9rem;
   margin-bottom: 6px;
   color: #334155;
 }
@@ -98,8 +165,6 @@ function handleBack() {
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   font-size: 0.95rem;
-  font-family: inherit;
-  transition: border-color 0.15s;
 }
 
 .form-group input:focus {
@@ -108,37 +173,48 @@ function handleBack() {
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
 }
 
-.form-actions {
-  display: flex;
-  gap: 12px;
-  margin-top: 24px;
-}
-
 .btn {
-  padding: 10px 18px;
+  width: 100%;
+  padding: 10px;
   border-radius: 6px;
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
   border: none;
-  transition: background-color 0.15s;
-}
-
-.btn-primary {
   background-color: #2563eb;
   color: #ffffff;
 }
 
-.btn-primary:hover {
+.btn:hover:not(:disabled) {
   background-color: #1d4ed8;
 }
 
-.btn-secondary {
-  background-color: #e2e8f0;
-  color: #334155;
+.btn:disabled {
+  background-color: #93c5fd;
+  cursor: not-allowed;
 }
 
-.btn-secondary:hover {
-  background-color: #cbd5e1;
+.demo-hints {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px dashed #cbd5e1;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.demo-hints p {
+  margin: 0 0 6px 0;
+}
+
+.demo-hints ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.demo-hints code {
+  background: #f1f5f9;
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: #0f172a;
 }
 </style>

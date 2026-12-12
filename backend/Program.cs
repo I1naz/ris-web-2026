@@ -1,4 +1,9 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
+using Backend.Auth;
 using Backend.Data;
 using Backend.Services;
 
@@ -7,31 +12,86 @@ var builder = WebApplication.CreateBuilder(args);
 // 1. Регистрация контроллеров
 builder.Services.AddControllers();
 
-// 2. Подключение строки соединения и регистрация DbContext (PostgreSQL / Npgsql)
+// 2. Регистрация DbContext (PostgreSQL)
 var connectionString = builder.Configuration.GetConnectionString("Default") 
     ?? "Host=localhost;Port=5432;Database=mfc_queue_db;Username=postgres;Password=postgres";
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
 
-// 3. Регистрация сервисов в DI
+// 3. Сервисы аутентификации и бизнес-логики в DI
+builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITicketService, TicketService>();
 
-// 4. Подключение Swagger / OpenAPI
+// 4. Настройка JWT Bearer аутентификации
+var jwtKey = builder.Configuration["Jwt:Key"] ?? "SecretKeyForCourseProjectMfcQueueSystem2026SecureKey!";
+var issuer = builder.Configuration["Jwt:Issuer"] ?? "MfcQueueApi";
+var audience = builder.Configuration["Jwt:Audience"] ?? "MfcQueueClient";
+
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(options =>
+{
+    options.RequireHttpsMetadata = false;
+    options.SaveToken = true;
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateLifetime = true,
+        ValidateIssuerSigningKey = true,
+        ValidIssuer = issuer,
+        ValidAudience = audience,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+        ClockSkew = TimeSpan.Zero
+    };
+});
+
+builder.Services.AddAuthorization();
+
+// 5. Подключение Swagger с поддержкой кнопки Bearer Token
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
-    c.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
+    c.SwaggerDoc("v1", new OpenApiInfo
     {
-        Title = "ИС МФЦ — Электронная очередь (Web API)",
+        Title = "ИС МФЦ — Электронная очередь (Web API c JWT RBAC)",
         Version = "v1",
         Description = "Серверный REST API электронной очереди МФЦ (КГЭУ, 2026/2027)"
+    });
+
+    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "Bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "Введите JWT токен (без префикса Bearer)"
+    });
+
+    c.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "Bearer"
+                }
+            },
+            Array.Empty<string>()
+        }
     });
 });
 
 var app = builder.Build();
 
-// 5. Автоматическое применение миграций при запуске (если база доступна)
+// 6. Миграции
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -45,11 +105,11 @@ using (var scope = app.Services.CreateScope())
     catch (Exception ex)
     {
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
-        logger.LogWarning("EF Core Database.Migrate() пропущена (PostgreSQL не запущен локально): {Error}", ex.Message);
+        logger.LogWarning("EF Core Database.Migrate() пропущена (PostgreSQL не запущен): {Error}", ex.Message);
     }
 }
 
-// 6. Middleware
+// 7. Middleware конвейер
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -60,7 +120,10 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-// 7. Служебные эндпоинты
+app.UseAuthentication();
+app.UseAuthorization();
+
+// 8. Служебные эндпоинты
 app.MapGet("/health", () => Results.Ok(new
 {
     status = "Healthy",
@@ -72,10 +135,10 @@ app.MapGet("/info", (IWebHostEnvironment env) => Results.Ok(new
 {
     application = "ИС Управления приемом граждан и электронной очередью МФЦ (Web API)",
     environment = env.EnvironmentName,
-    lab = "ЛР10: сервер пишет в базу (EF Core + PostgreSQL)",
+    lab = "ЛР11: вход и права (JWT + RBAC + PasswordHash)",
     course = "РИС и Web (КГЭУ, 2026/2027)",
     port = 5000,
-    storage = "PostgreSQL via EF Core"
+    auth = "JWT Bearer with Role-Based Access Control"
 }));
 
 app.MapControllers();

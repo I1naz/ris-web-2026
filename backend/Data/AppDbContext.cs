@@ -17,7 +17,7 @@ public class AppDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
-        // 1. Таблица users (соответствие schema.sql ЛР9)
+        // 1. Таблица users
         modelBuilder.Entity<User>(entity =>
         {
             entity.ToTable("users");
@@ -25,6 +25,7 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.Login).HasColumnName("login").HasMaxLength(50).IsRequired();
             entity.HasIndex(e => e.Login).IsUnique();
+            entity.Property(e => e.PasswordHash).HasColumnName("password_hash").HasMaxLength(255).IsRequired().HasDefaultValue(string.Empty);
             entity.Property(e => e.FullName).HasColumnName("full_name").HasMaxLength(150).IsRequired();
             entity.Property(e => e.Role).HasColumnName("role").HasMaxLength(30).IsRequired();
             entity.Property(e => e.WindowNumber).HasColumnName("window_number");
@@ -32,7 +33,7 @@ public class AppDbContext : DbContext
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("CURRENT_TIMESTAMP");
         });
 
-        // 2. Таблица services (соответствие schema.sql ЛР9)
+        // 2. Таблица services
         modelBuilder.Entity<Service>(entity =>
         {
             entity.ToTable("services");
@@ -46,7 +47,7 @@ public class AppDbContext : DbContext
             entity.Property(e => e.IsActive).HasColumnName("is_active").IsRequired().HasDefaultValue(true);
         });
 
-        // 3. Таблица tickets (соответствие schema.sql ЛР9)
+        // 3. Таблица tickets
         modelBuilder.Entity<Ticket>(entity =>
         {
             entity.ToTable("tickets");
@@ -63,7 +64,7 @@ public class AppDbContext : DbContext
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
 
-            // Ограничение CHECK на 4 статуса курса
+            // Ограничение CHECK
             entity.ToTable(t => t.HasCheckConstraint("tickets_status_check", "\"status\" IN ('New', 'InProgress', 'Closed', 'Cancelled')"));
 
             // Индексы
