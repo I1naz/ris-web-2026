@@ -47,6 +47,14 @@
 - **Документация ЛР11:**
   - [Матрица ролей и прав доступа (role-matrix.md)](docs/role-matrix.md)
   - [Отчет по входу и правам (reports/lab-11.md)](docs/reports/lab-11.md)
+- **Документация ЛР12:**
+  - [Протокол сквозной приемочной проверки (acceptance-check.md)](docs/acceptance-check.md)
+  - [Реестр известных дефектов и ограничений (known-defects.md)](docs/known-defects.md)
+  - [Отчет по сквозной интеграции стенда (reports/lab-12.md)](docs/reports/lab-12.md)
+- **Документация ЛР13:**
+  - [Чек-лист предзащиты и 7-минутный регламент (predefense-check.md)](docs/predefense-check.md)
+  - [Пояснительная записка к курсовой работе (kursovaya-zapiska.md)](docs/kursovaya-zapiska.md)
+  - [Отчет по предзащите курсового проекта (reports/lab-13.md)](docs/reports/lab-13.md)
 
 ---
 
@@ -55,7 +63,7 @@
 
 ---
 
-## Инструкция по развертыванию базы данных (PostgreSQL, ЛР9–ЛР11)
+## Инструкция по развертыванию базы данных (PostgreSQL, ЛР9–ЛР13)
 Для инициализации схемы и загрузки тестовых данных в СУБД PostgreSQL выполните:
 
 ```bash
